@@ -87,6 +87,8 @@ def run_tray(interval: int, show_bar: bool, low_battery_threshold: int) -> None:
     icon.menu = build_menu([], callbacks)
 
     def worker() -> None:
+        while not icon.visible:
+            time.sleep(0.1)
         while True:
             try:
                 refresh()
