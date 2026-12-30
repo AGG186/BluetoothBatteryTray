@@ -11,6 +11,7 @@
   - 鼠标悬停查看所有设备电量
   - 可选的任务栏紧凑电量条（纯黑底、圆角样式），只用设备类型图标（键盘 / 鼠标 / 耳机）+ 电量百分比展示，不显示完整设备名；点击电量条可隐藏，在托盘菜单中可再次开启
 - 🔄 默认每 30 秒自动刷新，托盘菜单可手动「立即刷新」
+- 🔔 **低电量提醒**：设备电量降至 20% 时显示系统通知；电量回升至 25% 后重新启用提醒，可通过参数调整阈值或关闭
 
 ## 快速开始
 
@@ -27,6 +28,8 @@ python -m battery_tray.main
 python -m battery_tray.main --once         :: 只读取一次并打印到终端
 python -m battery_tray.main --interval 60  :: 每 60 秒刷新
 python -m battery_tray.main --no-bar       :: 只显示托盘，不显示任务栏电量条
+python -m battery_tray.main --low-battery 15 :: 电量低于等于 15% 时提醒
+python -m battery_tray.main --low-battery 0  :: 关闭低电量提醒
 python -m battery_tray.main --verbose      :: 输出调试日志
 ```
 

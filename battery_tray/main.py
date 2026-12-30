@@ -29,7 +29,7 @@ def print_once() -> None:
         print(f"{d.name:<34} {d.source:<8} {d.level_text:>6}  {d.detail}")
 
 
-def run_tray(interval: int, show_bar: bool) -> None:
+def run_tray(interval: int, show_bar: bool, low_battery_threshold: int) -> None:
     bar = TaskbarBar()
     if show_bar:
         bar.start()
@@ -37,11 +37,26 @@ def run_tray(interval: int, show_bar: bool) -> None:
         bar.hide()
 
     current: list = []
+    alerted_devices: set[tuple[str, str]] = set()
     icon = pystray.Icon("bt_battery_tray", make_icon([]), "正在读取设备…")
 
     def refresh() -> None:
         nonlocal current
         current = collect_devices()
+        if low_battery_threshold > 0:
+            for device in current:
+                if device.level is None:
+                    continue
+                key = (device.source, device.name)
+                if device.level <= low_battery_threshold:
+                    if key not in alerted_devices:
+                        icon.notify(
+                            f"{device.name} 电量仅剩 {device.level}%",
+                            "设备电量偏低",
+                        )
+                        alerted_devices.add(key)
+                elif device.level >= min(100, low_battery_threshold + 5):
+                    alerted_devices.discard(key)
         icon.icon = make_icon(current)
         icon.title = make_tooltip(current)
         icon.menu = build_menu(current, callbacks)
@@ -72,6 +87,8 @@ def run_tray(interval: int, show_bar: bool) -> None:
     icon.menu = build_menu([], callbacks)
 
     def worker() -> None:
+        while not icon.visible:
+            time.sleep(0.1)
         while True:
             try:
                 refresh()
@@ -88,6 +105,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--once", action="store_true", help="只读取一次并打印结果")
     parser.add_argument("--interval", type=int, default=30, help="刷新间隔（秒，默认 30）")
     parser.add_argument("--no-bar", action="store_true", help="启动时不显示任务栏电量条")
+    parser.add_argument("--low-battery", type=int, default=20,
+                        help="低电量提醒阈值（百分比，默认 20；设为 0 关闭）")
     parser.add_argument("--verbose", action="store_true", help="输出调试日志")
     args = parser.parse_args(argv)
 
@@ -95,13 +114,16 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.WARNING,
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    if not 0 <= args.low_battery <= 100:
+        parser.error("--low-battery 必须在 0 到 100 之间")
     if args.once:
         print_once()
         return 0
     if sys.platform != "win32":
         print("该程序仅支持 Windows。", file=sys.stderr)
         return 1
-    run_tray(interval=max(5, args.interval), show_bar=not args.no_bar)
+    run_tray(interval=max(5, args.interval), show_bar=not args.no_bar,
+             low_battery_threshold=args.low_battery)
     return 0
 
 
